@@ -135,7 +135,7 @@ On the server the engine skips registration and tracking and returns the origina
 
 ### `useSafeWebSocket` and `useSafeWorker`
 
-Both hooks return `null` until their resource is created in an effect, then rerender with the resource. Check for `null` before using it and attach handlers in an effect. Use stable protocol arrays and worker options to avoid recreating resources on every render.
+Both hooks return `null` until their resource is created in an effect, then rerender with the resource. When the URL, options, protocols or guard reference change, they return `null` until the replacement is created. Check for `null` before using it and attach handlers in an effect. Use stable protocol arrays and worker options to avoid recreating resources on every render.
 
 ```tsx
 const socket = useSafeWebSocket(guard, 'wss://example.com');
