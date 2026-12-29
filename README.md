@@ -63,11 +63,11 @@ const startInterval = useSafeInterval(guard);
 
 useEffect(() => {
   const id = startInterval(() => console.log('tick'), 1000);
-  return () => window.clearInterval(id);
+  return () => startInterval.clear(id);
 }, [startInterval]);
 ```
 
-Returns a function that starts an interval and registers its cleanup with the engine. The returned ID can also be cleared manually. The hook does not unregister a manually cleared interval from the engine, so its cleanup may be called again on unmount.
+Returns a function that starts an interval and registers its cleanup with the engine. Use `startInterval.clear(id)` to stop the interval and remove its registry entry. Existing `window.clearInterval(id)` calls still stop the interval, but cannot remove its registry entry; use the hook’s `clear` method when stopping intervals manually.
 
 ### `useSafeEventListener`
 
