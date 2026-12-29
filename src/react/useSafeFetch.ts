@@ -38,10 +38,12 @@ export function useSafeFetch(componentRef: object) {
         source: 'useSafeFetch',
       });
       let finished = false;
+      let abortStream: (() => void) | undefined;
       const finish = () => {
         if (finished) return;
         finished = true;
         callerSignal?.removeEventListener('abort', abortFromCaller);
+        if (abortStream) controller.signal.removeEventListener('abort', abortStream);
         if (operationId) globalEngine.untrackOperation(componentRef, operationId);
       };
       try {
@@ -53,14 +55,14 @@ export function useSafeFetch(componentRef: object) {
         const reader = response.body.getReader();
         const body = new ReadableStream<Uint8Array>({
           start(stream) {
-            const abort = () => {
+            abortStream = () => {
               const reason = controller.signal.reason ?? new DOMException('Aborted', 'AbortError');
               stream.error(reason);
               void reader.cancel(reason).catch(() => {});
               finish();
             };
-            if (controller.signal.aborted) abort();
-            else controller.signal.addEventListener('abort', abort, { once: true });
+            if (controller.signal.aborted) abortStream();
+            else controller.signal.addEventListener('abort', abortStream, { once: true });
           },
           async pull(stream) {
             try {
