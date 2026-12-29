@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-test('cleans up resources and cancels the response stream in a development browser', async ({ page }) => {
+test('cleans up resources and cancels the response stream in a browser', async ({ page }) => {
   await page.addInitScript(() => {
     window.cleanupCalls = { socket: 0, worker: 0 };
     const close = WebSocket.prototype.close;
@@ -8,7 +8,7 @@ test('cleans up resources and cancels the response stream in a development brows
     Worker.prototype.terminate = function(...args) { window.cleanupCalls.worker++; return terminate.apply(this, args); };
   });
   await page.goto('/');
-  expect(await page.evaluate(() => window.mode)).toBe('development');
+  expect(await page.evaluate(() => window.mode)).toBe(process.env.BROWSER_PRODUCTION === '1' ? 'production' : 'development');
   await page.evaluate(() => window.mountApp());
   await expect.poll(() => page.evaluate(() => window.events.socket && window.events.worker > 0 && window.events.interval > 0 && window.events.fetchStarted)).toBe(true);
   await page.evaluate(() => window.dispatchEvent(new Event('resize')));

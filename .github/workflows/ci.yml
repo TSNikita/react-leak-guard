@@ -14,7 +14,7 @@ jobs:
     # Тестируем на двух актуальных LTS версиях Node.js для надёжности
     strategy:
       matrix:
-        node-version: [ 18.x, 20.x ]
+        node-version: [ 20.x, 22.x ]
 
     steps:
       - name: Checkout repository
@@ -52,3 +52,20 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+      - run: npx vite build browser-tests/fixture --outDir ../dist --emptyOutDir
+      - run: npm run test:browser
+        env:
+          BROWSER_PRODUCTION: 1
+      - run: npm ci --prefix browser-tests/next-fixture
+      - run: |
+          npm run build
+          ARCHIVE=$(npm pack --ignore-scripts --pack-destination /tmp --silent | tail -n 1)
+          npm install --prefix browser-tests/next-fixture --no-save --package-lock=false "/tmp/$ARCHIVE"
+      - run: npm run build --prefix browser-tests/next-fixture
+        env:
+          NEXT_TELEMETRY_DISABLED: 1
+      - name: Test Next.js production in Chromium
+        run: |
+          npm run start --prefix browser-tests/next-fixture > /tmp/guard-next.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:18767/ > /dev/null && break; sleep 1; done
+          NEXT_CHECK=1 npx playwright test browser-tests/next.spec.mjs
