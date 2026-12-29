@@ -18,6 +18,7 @@
     "dev": "tsup --watch",
     "test": "vitest",
     "test:run": "vitest run",
+    "test:stream": "node scripts/fetch-stream-integration.mjs",
     "lint": "eslint src/",
     "lint:fix": "eslint src/ --fix",
     "prepack": "npm run build"

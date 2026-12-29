@@ -93,7 +93,7 @@ useEffect(() => {
 }, [safeFetch]);
 ```
 
-Each call creates an `AbortController` and registers its `abort()` function with the engine. The request is removed from tracking when `fetch` resolves or rejects. Since `fetch` can resolve before the response body has been consumed, body reading after that point is not covered by the engine's cleanup. The hook replaces any `signal` provided in `init` with its own signal. Handle rejected requests, including `AbortError`.
+Each call registers an `AbortController` with the engine. A caller-provided signal is also respected, including while reading the response body. The operation remains tracked until the body finishes or is cancelled, or until the request fails; unmounting the component aborts an unfinished request or body read. Responses with a body are returned with a tracked stream, preserving standard response metadata and supporting `clone()`. Handle rejected requests and body reads, including `AbortError`. An unread, uncancelled body remains tracked until unmount: consume or cancel bodies you no longer need.
 
 ## Context mode
 
