@@ -1,4 +1,13 @@
-import { Dispatch, SetStateAction, useContext, useDebugValue, useRef, useState } from 'react';
+import {
+  Dispatch,
+  SetStateAction,
+  useContext,
+  useDebugValue,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { globalEngine } from '../core/engine';
 import { LeakGuardContext as LGContext } from './LeakGuardContext';
 
@@ -28,6 +37,9 @@ export function useSafeState<T>(
   arg3?: T | (() => T) | UseSafeStateOptions,
   arg4?: UseSafeStateOptions,
 ): [T, Dispatch<SetStateAction<T>>] {
+  const providerRef = useContext(LGContext);
+  const localRef = useRef<object>({}).current;
+  const contextMode = typeof arg1 === 'string';
   let componentRef: object;
   let componentName: string;
   let initialState: T | (() => T);
@@ -36,12 +48,12 @@ export function useSafeState<T>(
   // Type guard: проверяем, является ли arg1 строкой (именем компонента)
   if (typeof arg1 === 'string') {
     // Контекстный режим
-    componentRef = useContext(LGContext)!;
-    if (!componentRef) {
+    if (!providerRef) {
       throw new Error(
         'useSafeState: componentRef not found in context. Wrap your app in <LeakGuardProvider>.',
       );
     }
+    componentRef = localRef;
     componentName = arg1;
     initialState = arg2 as T | (() => T);
 
@@ -58,6 +70,14 @@ export function useSafeState<T>(
   }
 
   const { allowPostUnmount = false } = options;
+
+  // Context identifies the provider, but state belongs to this hook's component.
+  const useRegistrationEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
+  useRegistrationEffect(() => {
+    if (!contextMode) return;
+    globalEngine.register(localRef, componentName);
+    return () => globalEngine.unregister(localRef);
+  }, [contextMode, localRef, componentName]);
 
   // ОПТИМИЗАЦИЯ: В продакшене с disableInProduction возвращаем нативный useState
   if (globalEngine.disableInProduction && globalEngine.mode === 'production') {

@@ -107,7 +107,7 @@ Each call registers an `AbortController` with the engine. A caller-provided sign
 
 Within the provider, `useSafeState(name, initialValue)`, `useSafeTimeout(callback, delay)` and `useSafeEventListener(target, type, listener, options?)` can omit the reference. `useSafeFetch` and `useSafeInterval` require an explicit reference.
 
-The context reference belongs to the **provider**, not independently to each child. Operations tracked against it are tied to the provider's lifetime. In particular, a child's safe state setter can still be considered mounted after that child unmounts if the provider remains mounted. Timeout and event listener hooks additionally clean up their own effects. Use `useLeakGuard` in the component itself when its own lifetime must control tracked operations.
+The context reference belongs to the **provider**. Operations tracked against it are tied to the provider's lifetime; timeout, event listener, WebSocket and Worker hooks also clean up their own effects. Context-mode `useSafeState` separately tracks the lifetime of the component using it, so its setter is blocked after that component unmounts even if the provider remains mounted. Use `useLeakGuard` in the component itself when its own lifetime must control other tracked operations.
 
 ## Reports and configuration
 
