@@ -30,6 +30,30 @@ describe('LeakGuardEngine', () => {
     expect(cleanupFn).toHaveBeenCalledTimes(1);
   });
 
+  it('continues cleaning other resources when one cleanup throws', () => {
+    const engine = new LeakGuardEngine('production');
+    const component = {};
+    const error = new Error('cleanup failed');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const secondCleanup = vi.fn();
+    engine.register(component);
+    engine.trackOperation(component, {
+      type: 'timer',
+      cleanup: () => {
+        throw error;
+      },
+    });
+    engine.trackOperation(component, { type: 'event', cleanup: secondCleanup });
+
+    engine.unregister(component);
+    engine.unregister(component);
+
+    expect(secondCleanup).toHaveBeenCalledTimes(1);
+    expect(engine.isMounted(component)).toBe(false);
+    expect(log).toHaveBeenCalledWith('[LeakGuard] Resource cleanup failed:', error);
+    log.mockRestore();
+  });
+
   it('createSafeSetter должен блокировать setState после unmount', async () => {
     const engine = new LeakGuardEngine('development');
     const component = {};

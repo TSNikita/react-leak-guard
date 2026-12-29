@@ -74,7 +74,7 @@ export function useSafeEventListener(
 
     target.addEventListener(type, listener, options);
 
-    globalEngine.trackOperation(componentRef, {
+    const operationId = globalEngine.trackOperation(componentRef, {
       type: 'event',
       cleanup: () => {
         target!.removeEventListener(type, listener, options);
@@ -84,6 +84,7 @@ export function useSafeEventListener(
 
     return () => {
       target!.removeEventListener(type, listener, options);
+      if (operationId) globalEngine.untrackOperation(componentRef, operationId);
     };
   }, [componentRef, target, type, listener, options]);
 }
