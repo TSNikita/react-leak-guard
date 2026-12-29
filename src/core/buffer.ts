@@ -7,11 +7,15 @@ import { LeakGuardMode, LeakRecord, LeakReport } from './types';
 export class LeakBuffer {
   private records: LeakRecord[] = [];
   private readonly maxSize: number;
-  private readonly mode: LeakGuardMode;
+  private mode: LeakGuardMode;
 
   constructor(mode: LeakGuardMode, maxSize = 1000) {
     this.mode = mode;
     this.maxSize = maxSize;
+  }
+
+  public setMode(mode: LeakGuardMode): void {
+    this.mode = mode;
   }
 
   public record(leak: LeakRecord): void {

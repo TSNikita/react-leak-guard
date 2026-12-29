@@ -120,7 +120,14 @@ console.log(report.totalLeaks, report.byComponent, report.byOperation);
 
 The report counts recorded blocked setter calls, not confirmed memory leaks. It retains up to 1,000 records. In production mode it returns aggregate counts; detailed records are returned in development mode.
 
-The exported `globalEngine` is constructed in production mode except when `NODE_ENV` is `test`, when it uses development mode. Development mode can log blocked setter calls; setting `globalEngine.strict = true` selects error logging instead of warnings. In the default production mode those warnings are not emitted.
+The exported `globalEngine` uses development mode when `process.env.NODE_ENV` is `development` or `test`; otherwise it defaults to production. Some browser bundlers do not expose `process`, so configure the mode explicitly using your application's build environment before rendering, for example in a Vite client entry point:
+
+```ts
+import { globalEngine } from 'react-leak-guard';
+globalEngine.setMode(import.meta.env.DEV ? 'development' : 'production');
+```
+
+Development mode logs blocked setter calls and can include stack traces in reports; `globalEngine.strict = true` uses error logging instead of warnings. Production mode omits detailed records from reports and does not emit these warnings. Configure the shared engine once before mounting; do not switch modes while components are mounted, particularly with `disableInProduction`. On a shared server do not change this global setting per request.
 
 `globalEngine.disableInProduction = true` enables alternate paths in `useSafeState`, `useSafeTimeout`, and `useSafeEventListener`: the state hook returns the native setter, while timeout and event-listener hooks still clean up through their effects. It does not disable all hooks or guarantee zero overhead. Configure it before rendering and keep it stable during a component's lifetime.
 
