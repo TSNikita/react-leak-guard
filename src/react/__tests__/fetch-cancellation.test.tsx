@@ -182,3 +182,34 @@ describe('useSafeFetch response compatibility', () => {
     expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
   });
 });
+
+describe('fetch stream listener cleanup', () => {
+  it('removes the internal abort listener when the response body finishes', async () => {
+    const remove = vi.spyOn(AbortSignal.prototype, 'removeEventListener');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('finished')),
+    );
+    let response: Response | undefined;
+    let internalSignal: AbortSignal | undefined;
+    vi.mocked(fetch).mockImplementation(async (_input, init) => {
+      internalSignal = init?.signal ?? undefined;
+      return new Response('finished');
+    });
+    function Component() {
+      const guard = useLeakGuard('fetch');
+      const safeFetch = useSafeFetch(guard);
+      useEffect(() => {
+        void safeFetch('/data').then((value) => {
+          response = value;
+        });
+      }, [safeFetch]);
+      return null;
+    }
+    render(<Component />);
+    await waitFor(() => expect(response).toBeDefined());
+    expect(await response!.text()).toBe('finished');
+    expect(remove.mock.instances).toContain(internalSignal);
+    expect(remove.mock.calls.some(([type]) => type === 'abort')).toBe(true);
+  });
+});
