@@ -39,23 +39,34 @@ export function useSafeWorker(
     options = arg3;
   }
 
-  const [worker, setWorker] = useState<Worker | null>(null);
+  const [current, setWorker] = useState<{
+    worker: Worker;
+    url: string | URL;
+    options: WorkerOptions | undefined;
+    componentRef: object;
+  } | null>(null);
+  const worker =
+    current?.url === workerUrl &&
+    current.options === options &&
+    current.componentRef === componentRef
+      ? current.worker
+      : null;
 
   // ОПТИМИЗАЦИЯ: В продакшене с disableInProduction используем нативный Worker
   if (globalEngine.disableInProduction && globalEngine.mode === 'production') {
     useEffect(() => {
       const worker = new Worker(workerUrl, options);
-      setWorker(worker);
+      setWorker({ worker, url: workerUrl, options, componentRef });
       return () => {
         worker.terminate();
       };
-    }, [workerUrl, options]);
+    }, [workerUrl, options, componentRef]);
     return worker;
   }
 
   useEffect(() => {
     const worker = new Worker(workerUrl, options);
-    setWorker(worker);
+    setWorker({ worker, url: workerUrl, options, componentRef });
 
     let terminated = false;
     const terminate = () => {
@@ -71,9 +82,10 @@ export function useSafeWorker(
     });
 
     return () => {
-      terminate();
-      if (operationId) {
-        globalEngine.untrackOperation(componentRef, operationId);
+      try {
+        terminate();
+      } finally {
+        if (operationId) globalEngine.untrackOperation(componentRef, operationId);
       }
     };
   }, [workerUrl, options, componentRef]);
