@@ -63,11 +63,11 @@ const startInterval = useSafeInterval(guard);
 
 useEffect(() => {
   const id = startInterval(() => console.log('tick'), 1000);
-  return () => window.clearInterval(id);
+  return () => startInterval.clear(id);
 }, [startInterval]);
 ```
 
-Returns a function that starts an interval and registers its cleanup with the engine. The returned ID can also be cleared manually. The hook does not unregister a manually cleared interval from the engine, so its cleanup may be called again on unmount.
+Returns a function that starts an interval and registers its cleanup with the engine. Use `startInterval.clear(id)` to stop the interval and remove its registry entry. Existing `window.clearInterval(id)` calls still stop the interval, but cannot remove its registry entry; use the hook’s `clear` method when stopping intervals manually.
 
 ### `useSafeEventListener`
 
@@ -93,7 +93,7 @@ useEffect(() => {
 }, [safeFetch]);
 ```
 
-Each call creates an `AbortController` and registers its `abort()` function with the engine. The request is removed from tracking when `fetch` resolves or rejects. Since `fetch` can resolve before the response body has been consumed, body reading after that point is not covered by the engine's cleanup. The hook replaces any `signal` provided in `init` with its own signal. Handle rejected requests, including `AbortError`.
+Each call registers an `AbortController` with the engine. A caller-provided signal is also respected, including while reading the response body. The operation remains tracked until the body finishes or is cancelled, or until the request fails; unmounting the component aborts an unfinished request or body read. Responses with a body are returned with a tracked stream, preserving standard response metadata and supporting `clone()`. Handle rejected requests and body reads, including `AbortError`. An unread, uncancelled body remains tracked until unmount: consume or cancel bodies you no longer need.
 
 ## Context mode
 
@@ -107,7 +107,7 @@ Each call creates an `AbortController` and registers its `abort()` function with
 
 Within the provider, `useSafeState(name, initialValue)`, `useSafeTimeout(callback, delay)` and `useSafeEventListener(target, type, listener, options?)` can omit the reference. `useSafeFetch` and `useSafeInterval` require an explicit reference.
 
-The context reference belongs to the **provider**, not independently to each child. Operations tracked against it are tied to the provider's lifetime. In particular, a child's safe state setter can still be considered mounted after that child unmounts if the provider remains mounted. Timeout and event listener hooks additionally clean up their own effects. Use `useLeakGuard` in the component itself when its own lifetime must control tracked operations.
+The context reference belongs to the **provider**. Operations tracked against it are tied to the provider's lifetime; timeout, event listener, WebSocket and Worker hooks also clean up their own effects. Context-mode `useSafeState` separately tracks the lifetime of the component using it, so its setter is blocked after that component unmounts even if the provider remains mounted. Use `useLeakGuard` in the component itself when its own lifetime must control other tracked operations.
 
 ## Reports and configuration
 
@@ -120,7 +120,14 @@ console.log(report.totalLeaks, report.byComponent, report.byOperation);
 
 The report counts recorded blocked setter calls, not confirmed memory leaks. It retains up to 1,000 records. In production mode it returns aggregate counts; detailed records are returned in development mode.
 
-The exported `globalEngine` is constructed in production mode except when `NODE_ENV` is `test`, when it uses development mode. Development mode can log blocked setter calls; setting `globalEngine.strict = true` selects error logging instead of warnings. In the default production mode those warnings are not emitted.
+The exported `globalEngine` uses development mode when `process.env.NODE_ENV` is `development` or `test`; otherwise it defaults to production. Some browser bundlers do not expose `process`, so configure the mode explicitly using your application's build environment before rendering, for example in a Vite client entry point:
+
+```ts
+import { globalEngine } from 'react-leak-guard';
+globalEngine.setMode(import.meta.env.DEV ? 'development' : 'production');
+```
+
+Development mode logs blocked setter calls and can include stack traces in reports; `globalEngine.strict = true` uses error logging instead of warnings. Production mode omits detailed records from reports and does not emit these warnings. Configure the shared engine once before mounting; do not switch modes while components are mounted, particularly with `disableInProduction`. On a shared server do not change this global setting per request.
 
 `globalEngine.disableInProduction = true` enables alternate paths in `useSafeState`, `useSafeTimeout`, and `useSafeEventListener`: the state hook returns the native setter, while timeout and event-listener hooks still clean up through their effects. It does not disable all hooks or guarantee zero overhead. Configure it before rendering and keep it stable during a component's lifetime.
 
@@ -135,7 +142,7 @@ On the server the engine skips registration and tracking and returns the origina
 
 ### `useSafeWebSocket` and `useSafeWorker`
 
-Both hooks return `null` until their resource is created in an effect, then rerender with the resource. Check for `null` before using it and attach handlers in an effect. Use stable protocol arrays and worker options to avoid recreating resources on every render.
+Both hooks return `null` until their resource is created in an effect, then rerender with the resource. When the URL, options, protocols or guard reference change, they return `null` until the replacement is created. Check for `null` before using it and attach handlers in an effect. Use stable protocol arrays and worker options to avoid recreating resources on every render.
 
 ```tsx
 const socket = useSafeWebSocket(guard, 'wss://example.com');

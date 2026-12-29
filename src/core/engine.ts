@@ -11,7 +11,7 @@ import { isServer } from './environment';
 export class LeakGuardEngine {
   private registry = new WeakMap<object, ComponentState>();
   private buffer: LeakBuffer;
-  public readonly mode: LeakGuardMode;
+  private currentMode: LeakGuardMode;
   public strict: boolean;
   public disableInProduction: boolean;
   public isTesting: boolean;
@@ -23,11 +23,24 @@ export class LeakGuardEngine {
     strict: boolean = false,
     disableInProduction: boolean = false,
   ) {
-    this.mode = mode;
+    this.currentMode = mode;
     this.strict = strict;
     this.disableInProduction = disableInProduction;
     this.isTesting = false;
     this.buffer = new LeakBuffer(this.mode, 1000);
+  }
+
+  public get mode(): LeakGuardMode {
+    return this.currentMode;
+  }
+
+  /** Configure before mounting hooks, especially when disableInProduction is enabled. */
+  public setMode(mode: LeakGuardMode): void {
+    if (mode !== 'development' && mode !== 'production') {
+      throw new TypeError('LeakGuard mode must be development or production');
+    }
+    this.currentMode = mode;
+    this.buffer.setMode(mode);
   }
 
   // Методы для включения/выключения режима тестирования
@@ -62,7 +75,11 @@ export class LeakGuardEngine {
     if (state) {
       state.isMounted = false;
       state.operations.forEach((op) => {
-        if (op.cleanup) op.cleanup();
+        try {
+          if (op.cleanup) op.cleanup();
+        } catch (error) {
+          console.error('[LeakGuard] Resource cleanup failed:', error);
+        }
       });
       state.operations.clear();
     }
@@ -147,10 +164,10 @@ export class LeakGuardEngine {
   }
 }
 
-const isTestEnv = typeof process !== 'undefined' && process.env.NODE_ENV === 'test';
+const nodeEnv = typeof process !== 'undefined' ? process.env.NODE_ENV : undefined;
 
 export const globalEngine = new LeakGuardEngine(
-  isTestEnv ? 'development' : 'production',
+  nodeEnv === 'test' || nodeEnv === 'development' ? 'development' : 'production',
   false,
   false,
 );

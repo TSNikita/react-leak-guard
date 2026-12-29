@@ -167,7 +167,9 @@ describe('React Hooks', () => {
       close: vi.fn(),
       readyState: 1, // OPEN
     };
-    vi.spyOn(global, 'WebSocket').mockImplementation(() => mockWebSocket as any);
+    vi.spyOn(global, 'WebSocket').mockImplementation(function () {
+      return mockWebSocket as unknown as WebSocket;
+    });
 
     function ContextChild() {
       useSafeWebSocket('ws://localhost:8080');
@@ -195,7 +197,9 @@ describe('React Hooks', () => {
     };
 
     // Создаем полный мок WebSocket с конструктором
-    const MockWebSocket = vi.fn(() => mockWebSocket);
+    const MockWebSocket = vi.fn(function () {
+      return mockWebSocket;
+    });
 
     // Используем stubGlobal для надёжной подмены
     vi.stubGlobal('WebSocket', MockWebSocket);

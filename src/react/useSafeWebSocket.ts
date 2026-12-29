@@ -41,25 +41,34 @@ export function useSafeWebSocket(
     protocols = arg3;
   }
 
-  const [ws, setWebSocket] = useState<WebSocket | null>(null);
+  const [current, setWebSocket] = useState<{
+    socket: WebSocket;
+    url: string;
+    protocols: string | string[] | undefined;
+    componentRef: object;
+  } | null>(null);
+  const ws =
+    current?.url === url && current.protocols === protocols && current.componentRef === componentRef
+      ? current.socket
+      : null;
 
   // ОПТИМИЗАЦИЯ: В продакшене с disableInProduction используем нативный WebSocket
   if (globalEngine.disableInProduction && globalEngine.mode === 'production') {
     useEffect(() => {
       const ws = new WebSocket(url, protocols);
-      setWebSocket(ws);
+      setWebSocket({ socket: ws, url, protocols, componentRef });
       return () => {
         if (ws.readyState === WS_OPEN || ws.readyState === WS_CONNECTING) {
           ws.close(1000, 'Component unmounted');
         }
       };
-    }, [url, protocols]);
+    }, [url, protocols, componentRef]);
     return ws;
   }
 
   useEffect(() => {
     const ws = new WebSocket(url, protocols);
-    setWebSocket(ws);
+    setWebSocket({ socket: ws, url, protocols, componentRef });
 
     let closed = false;
     const operationId = globalEngine.trackOperation(componentRef, {
@@ -74,12 +83,13 @@ export function useSafeWebSocket(
     });
 
     return () => {
-      if (!closed && (ws.readyState === WS_OPEN || ws.readyState === WS_CONNECTING)) {
-        closed = true;
-        ws.close(1000, 'Component unmounted');
-      }
-      if (operationId) {
-        globalEngine.untrackOperation(componentRef, operationId);
+      try {
+        if (!closed && (ws.readyState === WS_OPEN || ws.readyState === WS_CONNECTING)) {
+          closed = true;
+          ws.close(1000, 'Component unmounted');
+        }
+      } finally {
+        if (operationId) globalEngine.untrackOperation(componentRef, operationId);
       }
     };
   }, [url, protocols, componentRef]);

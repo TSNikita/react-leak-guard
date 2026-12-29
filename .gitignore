@@ -27,3 +27,14 @@ coverage/
 # Environment
 .env
 .env.local
+# Browser test output
+test-results/
+playwright-report/
+
+# Browser production fixture
+browser-tests/dist/
+
+# Next fixture build and package
+browser-tests/next-fixture/node_modules/
+browser-tests/next-fixture/.next/
+browser-tests/next-fixture/*.tgz
