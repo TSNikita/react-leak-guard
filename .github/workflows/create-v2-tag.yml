@@ -1,0 +1,18 @@
+name: Create release tag 2.0.0
+on:
+  push:
+    branches: [ release/create-v2.0.0-tag ]
+permissions:
+  contents: write
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 72d8ac178f7cf74333e2e5cc55996c42cb805edb
+          fetch-depth: 0
+      - name: Create and push tag
+        run: |
+          git tag v2.0.0 72d8ac178f7cf74333e2e5cc55996c42cb805edb
+          git push origin refs/tags/v2.0.0
