@@ -62,7 +62,11 @@ export class LeakGuardEngine {
     if (state) {
       state.isMounted = false;
       state.operations.forEach((op) => {
-        if (op.cleanup) op.cleanup();
+        try {
+          if (op.cleanup) op.cleanup();
+        } catch (error) {
+          console.error('[LeakGuard] Resource cleanup failed:', error);
+        }
       });
       state.operations.clear();
     }

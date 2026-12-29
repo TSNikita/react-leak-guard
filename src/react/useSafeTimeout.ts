@@ -41,9 +41,13 @@ export function useSafeTimeout(arg1: any, arg2: any, arg3?: number): void {
   }
 
   useEffect(() => {
-    const timerId = setTimeout(callback, delay);
+    let operationId: string | undefined;
+    const timerId = setTimeout(() => {
+      if (operationId) globalEngine.untrackOperation(componentRef, operationId);
+      callback();
+    }, delay);
 
-    globalEngine.trackOperation(componentRef, {
+    operationId = globalEngine.trackOperation(componentRef, {
       type: 'timer',
       cleanup: () => clearTimeout(timerId),
       source: 'useSafeTimeout',
@@ -51,6 +55,7 @@ export function useSafeTimeout(arg1: any, arg2: any, arg3?: number): void {
 
     return () => {
       clearTimeout(timerId);
+      if (operationId) globalEngine.untrackOperation(componentRef, operationId);
     };
   }, [componentRef, callback, delay]);
 }
